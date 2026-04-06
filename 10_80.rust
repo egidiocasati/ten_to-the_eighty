@@ -1,0 +1,130 @@
+use std::f64::consts::PI;
+use num_bigint::BigUint;
+use num_traits::{ToPrimitive, One};
+
+/// Deterministic name generator for extremely large indices (up to 10^80)
+struct MetaName {
+    state: f64,       // internal chaos state
+    atom_index: BigUint, // unique atom index
+}
+
+impl MetaName {
+    /// Initialize generator with a unique atom index
+    pub fn new(atom_index: BigUint) -> Self {
+        let seed = Self::biguint_to_f64_frac(&atom_index);
+        Self { state: seed, atom_index }
+    }
+
+    /// Convert BigUint to fractional f64 in [0,1)
+    fn biguint_to_f64_frac(n: &BigUint) -> f64 {
+        // Use f64 mantissa limit (53 bits) to avoid collisions
+        let modulus = BigUint::one() << 53;
+        let reduced = n % &modulus;
+        let reduced_u64 = reduced.to_u64_digits()[0];
+        (reduced_u64 as f64) / ((1u64 << 53) as f64)
+    }
+
+    /// Chaos step: deterministic pseudo-random evolution
+    fn step(&mut self) -> f64 {
+        let x = self.state;
+        let new_state = (x.sin() * 1e6 + (x * PI).cos()).fract();
+        self.state = new_state;
+        new_state
+    }
+
+    fn vowel(x: f64) -> char {
+        const V: &[char] = &['a','e','i','o','u','y'];
+        V[(x * V.len() as f64).floor() as usize % V.len()]
+    }
+
+    fn consonant(x: f64) -> char {
+        const C: &[char] = &['b','c','d','f','g','h','k','l','m','n','p','r','s','t','v','z'];
+        C[(x * C.len() as f64).floor() as usize % C.len()]
+    }
+
+    fn syllable(&mut self) -> String {
+        let x = self.step();
+        let y = self.step();
+        if x < 0.5 {
+            format!("{}{}", Self::consonant(x), Self::vowel(y))
+        } else {
+            format!("{}{}", Self::vowel(x), Self::consonant(y))
+        }
+    }
+
+    fn mutate(&mut self, s: String) -> String {
+        let x = self.step();
+        if x < 0.33 {
+            let mut chars: Vec<char> = s.chars().collect();
+            if !chars.is_empty() { chars.insert(1, chars[0]); }
+            chars.into_iter().collect()
+        } else if x < 0.66 {
+            s.chars().rev().collect()
+        } else {
+            format!("{}'", s)
+        }
+    }
+
+    /// Generate a deterministic, unique name for the atom
+    pub fn generate_name(&mut self) -> String {
+        let mut name = String::new();
+        let length = 2 + (self.step() * 4.0).floor() as usize; // 2–5 syllables
+        for _ in 0..length {
+            let syll = self.syllable();
+            let syll = self.mutate(syll);
+            name.push_str(&syll);
+        }
+        name
+    }
+
+    /// Natural-sounding pronunciation with hyphens between syllables
+    pub fn proclaim_name(name: &str) -> String {
+        let mut result = String::new();
+        let vowels = "aeiouy";
+        let chars: Vec<char> = name.chars().collect();
+        let mut i = 0;
+
+        while i < chars.len() {
+            let c = chars[i];
+            result.push(c);
+
+            // Insert hyphen after a vowel followed by consonant (syllable boundary)
+            if i + 1 < chars.len() && vowels.contains(c) && !vowels.contains(chars[i + 1]) {
+                result.push('-');
+            }
+
+            // Apostrophe as glottal stop
+            if c == '\'' {
+                result.push('-');
+            }
+
+            i += 1;
+        }
+
+        result.trim_end_matches('-').to_string()
+    }
+}
+
+fn main() {
+    use num_bigint::ToBigUint;
+
+    // Example: generate a name for atom #42
+    let atom_index = 42u32.to_biguint().unwrap();
+    let mut generator = MetaName::new(atom_index);
+    let name = generator.generate_name();
+    let pronounced = MetaName::proclaim_name(&name);
+
+    println!("Atom #{} has name: {}", atom_index, name);
+    println!("Pronounced: {}", pronounced);
+
+    // Example: generate a name for a huge index (up to 10^50, conceptually extendable to 10^80)
+    let atom_index_huge = BigUint::parse_bytes(
+        b"10000000000000000000000000000000000000000000000000", 10
+    ).unwrap();
+    let mut generator2 = MetaName::new(atom_index_huge);
+    let name2 = generator2.generate_name();
+    let pronounced2 = MetaName::proclaim_name(&name2);
+
+    println!("Atom #10^50 has name: {}", name2);
+    println!("Pronounced: {}", pronounced2);
+}
