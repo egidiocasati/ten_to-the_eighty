@@ -10,41 +10,87 @@
 
 This program names atoms.
 
-Not some of them. **All of them.** Every single one of the estimated 10^80 atoms
-in the observable universe receives a deterministic, pronounceable, unique name —
-a whisper assigned by chaos and mathematics.
+Not some of them. **All of them.** Each of the 10^80 abstract atom indices
+receives a deterministic, pronounceable, unique name — a whisper assigned by
+mathematics.
+
+The number is an estimate, and the index is a formal identifier in the artwork,
+not a physical measurement or an identification of an observed atom.
+
+## The naming language (v1)
+
+There are exactly 100 syllables: each of the 20 onsets is paired with
+one of five vowels.
+
+- Onsets, in canonical order: b, d, f, g, k, l, m, n, p, r, s, t, v, z, sh, ch, zh, th, br, tr.
+- Vowels, in canonical order: a, e, i, o, u.
+
+The intended pronunciations distinguish all sounds (for example, g is always
+hard, sh is /ʃ/, ch is /tʃ/, zh is /ʒ/, and th is /θ/).
+A canonical name contains exactly 40 hyphen-separated syllables.
+
+`100^40 = 10^80`
+
+This makes the name space exactly equal to the index space. Different spellings
+in the fixed alphabet are distinct; actual speech and accents are not required
+to preserve every phonemic distinction.
 
 ## How it works
 
-A `MetaName` takes an atom index (any integer from 0 to 10^80) and produces
-a name through deterministic chaos:
+1. An unsigned decimal index in `[0, 10^80)` is left-padded to 80 decimal digits.
+2. Each pair of digits becomes one base-100 digit. None of the input is discarded.
+3. An eight-round Feistel permutation mixes two blocks of 20 digits. Its round
+   function uses fixed, portable integer arithmetic to give the names an
+   apparently chaotic texture; this is not intended as cryptography.
+4. Each permuted digit maps to its unique syllable. The name is returned with
+   explicit hyphen boundaries.
 
-1. The index is folded into a fractional seed via 53-bit mantissa reduction
-2. A chaotic step function (`sin`, `cos`, `pi`) evolves the internal state
-3. Syllables are built from consonant-vowel pairs, shaped by the chaos
-4. Mutations — doublings, reversals, glottal stops — give each name texture
-5. `proclaim_name` renders the result as a hyphenated, pronounceable word
+### Why there cannot be collisions
 
-The same index always produces the same name. No randomness. No storage.
-Just a function from number to word, eternal as the mapping itself.
+Every operation is reversible. Decimal pairing is bijective, and every Feistel
+round maps a pair of blocks as follows (addition/subtraction componentwise modulo 100):
+
+```text
+forward: (L, R)   -> (R, L + F(R))
+inverse: (L', R') -> (R' - F(L'), L')
+```
+
+Even a collision in the round function F does not lose information: the other
+half is preserved. Because the composition of bijections is itself a bijection,
+and the syllable alphabet contains 100 distinct entries, **every one of the
+10^80 canonical names corresponds to exactly one index, and vice versa**.
+The largest index is 10^80 minus one. Zero is a valid index.
+
+The same index always produces the same name. The same canonical name always
+recovers the same index. No randomness. No storage. No floating-point numbers.
+No external dependencies. No need to enumerate the universe.
+
+The exact alphabet, mapping and integer constants in version 1.0 are part of
+the work; changing them would rename atoms. Golden-vector tests guard the mapping.
+The earlier floating-point prototype could not guarantee uniqueness, so names
+from it are superseded by v1.
 
 ## Example
 
-```rust
-// Atom #42
-// => "Pronounced: ve-kas-si'-nav-bo"
+Atom #42:
 
-// Atom #10^50
-// => a different name, equally unique, equally inevitable
+```text
+shi-ma-bi-bra-fe-the-lo-zo-pi-sa-ru-zu-fe-thi-zhe-le-gi-di-shi-lu-tru-zhi-pi-zu-thi-be-na-chu-sho-le-zi-ga-la-zu-pu-su-gu-tho-no-ko
 ```
 
 ## Run
 
+A standard Rust toolchain is sufficient.
+
 ```sh
-cargo run
+cargo run -- 42
+cargo run -- encode 42
+cargo run -- decode "$(cargo run --quiet -- encode 42)"
+cargo test
 ```
 
-Requires `num-bigint` and `num-traits`.
+The decode command returns `42`. The library also exposes `name_atom` and
+`atom_index` for future visual or artistic interfaces.
 
 ## Why
 

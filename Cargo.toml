@@ -1,0 +1,15 @@
+[package]
+name = "ten-to-the-eighty"
+version = "1.0.0"
+edition = "2021"
+description = "A reversible, deterministic naming of 10^80 atom indices"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "ten-to-the-eighty"
+path = "10_80.rust"
+
+[dependencies]
